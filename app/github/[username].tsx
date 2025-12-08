@@ -53,6 +53,34 @@ export default function GitHubUserRoute() {
     }
   }, []);
 
+  // Get preload data and mode from window config (set by BundleApp)
+  const preloadData = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+
+    const config = (window as any).__FOLIO_CONFIG__;
+    const preload = config?.preloadData;
+    
+    if (preload && preload.username?.toLowerCase() === username?.toLowerCase()) {
+      console.log('[GitHubUserRoute] Found matching preload data:', {
+        username: preload.username,
+        projectCount: preload.projects?.length || 0,
+      });
+      return preload;
+    }
+    
+    return null;
+  }, [username]);
+
+  const preloadMode = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    const config = (window as any).__FOLIO_CONFIG__;
+    return config?.preloadMode;
+  }, []);
+
   if (!username) {
     console.warn('[GitHubUserRoute] No username found in params, returning null');
     return null;
@@ -62,6 +90,8 @@ export default function GitHubUserRoute() {
     <GitHubUserPage
       username={username}
       additionalProjects={customProjects}
+      preloadData={preloadData}
+      preloadMode={preloadMode}
       // Optional: Add GitHub token for higher rate limits
       // githubToken={process.env.EXPO_PUBLIC_GITHUB_TOKEN}
       

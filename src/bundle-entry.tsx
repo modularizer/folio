@@ -460,6 +460,45 @@ function parseCustomProjects(): any[] {
 }
 
 /**
+ * Load preloaded GitHub data from URL or folder path
+ * If URL points to a folder, automatically looks for data.json
+ */
+async function loadPreloadData(preloadPath: string): Promise<{ username: string; projects: any[] } | null> {
+  try {
+    // If path doesn't end with .json, treat it as a folder and append /data.json
+    let dataUrl = preloadPath;
+    if (!preloadPath.endsWith('.json')) {
+      // Ensure path ends with / if it's a folder
+      const normalizedPath = preloadPath.endsWith('/') ? preloadPath : `${preloadPath}/`;
+      dataUrl = `${normalizedPath}data.json`;
+    }
+    
+    console.log('[bundle-entry] Loading preload data from:', dataUrl);
+    const response = await fetch(dataUrl);
+    
+    if (!response.ok) {
+      console.warn('[bundle-entry] Failed to load preload data:', response.status, response.statusText);
+      return null;
+    }
+    
+    const data = await response.json();
+    console.log('[bundle-entry] Loaded preload data:', {
+      username: data.username,
+      projectCount: data.projects?.length || 0,
+      fetchedAt: data.fetchedAt,
+    });
+    
+    return {
+      username: data.username,
+      projects: data.projects || [],
+    };
+  } catch (error) {
+    console.warn('[bundle-entry] Error loading preload data:', error);
+    return null;
+  }
+}
+
+/**
  * Parse configuration from script tag
  * Supports both query parameters and data attributes
  */
@@ -472,6 +511,8 @@ function parseConfig(): {
   background?: string;
   customProjects?: any[];
   customBioStats?: any[];
+  preloadUrl?: string;
+  preloadMode?: 'preload' | 'offline';
 } {
   const script = findBundleScript();
   
@@ -482,6 +523,8 @@ function parseConfig(): {
   let basePath = '';
   let theme: 'light' | 'dark' | undefined;
   let background: string | undefined;
+  let preloadUrl: string | undefined;
+  let preloadMode: 'preload' | 'offline' | undefined;
   
   if (script) {
     // Check data attributes first
@@ -492,6 +535,8 @@ function parseConfig(): {
     const dataToken = script.getAttribute('data-token');
     const dataTheme = script.getAttribute('data-theme');
     const dataBackground = script.getAttribute('data-background');
+    const dataPreloadUrl = script.getAttribute('data-preload-url');
+    const dataPreloadMode = script.getAttribute('data-preload-mode');
     basePath = getBasePath(script);
     
     console.log('[bundle-entry] Found script tag with attributes:', {
@@ -536,6 +581,19 @@ function parseConfig(): {
         } else if (dataBackground) {
           background = dataBackground;
         }
+        if (params.has('preload')) {
+          preloadUrl = params.get('preload') || undefined;
+        } else if (dataPreloadUrl) {
+          preloadUrl = dataPreloadUrl;
+        }
+        if (params.has('preload-mode')) {
+          const mode = params.get('preload-mode');
+          if (mode === 'preload' || mode === 'offline') {
+            preloadMode = mode;
+          }
+        } else if (dataPreloadMode === 'preload' || dataPreloadMode === 'offline') {
+          preloadMode = dataPreloadMode;
+        }
       } catch (e) {
         console.warn('[bundle-entry] Failed to parse script URL:', e);
       }
@@ -553,6 +611,12 @@ function parseConfig(): {
       if (dataBackground) {
         background = dataBackground;
       }
+      if (dataPreloadUrl) {
+        preloadUrl = dataPreloadUrl;
+      }
+      if (dataPreloadMode === 'preload' || dataPreloadMode === 'offline') {
+        preloadMode = dataPreloadMode;
+      }
     }
   }
   
@@ -567,6 +631,15 @@ function parseConfig(): {
     }
     if (urlParams.has('background')) {
       background = urlParams.get('background') || background;
+    }
+    if (urlParams.has('preload')) {
+      preloadUrl = urlParams.get('preload') || preloadUrl;
+    }
+    if (urlParams.has('preload-mode')) {
+      const mode = urlParams.get('preload-mode');
+      if (mode === 'preload' || mode === 'offline') {
+        preloadMode = mode;
+      }
     }
   } catch (e) {
     // Ignore errors parsing URL
@@ -622,6 +695,11 @@ function parseConfig(): {
   // Parse custom bio stats from HTML
   const customBioStats = parseCustomBioStats();
   
+  // Default preloadMode to 'preload' if preloadUrl is provided but mode not specified
+  if (preloadUrl && !preloadMode) {
+    preloadMode = 'preload';
+  }
+  
   return {
     shouldInit,
     githubUsername,
@@ -631,6 +709,8 @@ function parseConfig(): {
     background,
     customProjects: customProjects.length > 0 ? customProjects : undefined,
     customBioStats,
+    preloadUrl,
+    preloadMode,
   };
 }
 
@@ -690,7 +770,7 @@ function applyBodyBackground(background: string | undefined) {
 /**
  * Initialize the app
  */
-function initializeApp() {
+async function initializeApp() {
   // Parse configuration
   const config = parseConfig();
   
@@ -698,6 +778,8 @@ function initializeApp() {
     background: config.background,
     theme: config.theme,
     shouldInit: config.shouldInit,
+    preloadUrl: config.preloadUrl,
+    preloadMode: config.preloadMode,
   });
   
   // Apply background to body element if provided (always apply, even if not initializing)
@@ -714,6 +796,12 @@ function initializeApp() {
     return;
   }
 
+  // Load preload data if URL is provided
+  let preloadData = null;
+  if (config.preloadUrl) {
+    preloadData = await loadPreloadData(config.preloadUrl);
+  }
+
   // Get or create root container
   let container = document.getElementById('root');
   if (!container) {
@@ -722,14 +810,14 @@ function initializeApp() {
     // Ensure body exists before appending
     if (!document.body) {
       // Wait for body to be available
-      waitForDOM(() => {
+      waitForDOM(async () => {
         // Check again if root was created in the meantime
         const existingRoot = document.getElementById('root');
         if (existingRoot) {
-          renderApp(existingRoot, config);
+          renderApp(existingRoot, config, preloadData);
         } else {
           document.body.appendChild(container!);
-          renderApp(container!, config);
+          renderApp(container!, config, preloadData);
         }
       });
       return;
@@ -737,13 +825,13 @@ function initializeApp() {
     document.body.appendChild(container);
   }
   
-  renderApp(container, config);
+  renderApp(container, config, preloadData);
 }
 
 /**
  * Render the React app
  */
-function renderApp(container: HTMLElement, config: ReturnType<typeof parseConfig>) {
+function renderApp(container: HTMLElement, config: ReturnType<typeof parseConfig>, preloadData: { username: string; projects: any[] } | null) {
   // Create React root and render
   const root = createRoot(container);
   
@@ -762,6 +850,8 @@ function renderApp(container: HTMLElement, config: ReturnType<typeof parseConfig
         theme={themeConfig}
         customProjects={config.customProjects}
         customBioStats={config.customBioStats}
+        preloadData={preloadData}
+        preloadMode={config.preloadMode}
       />
     </React.StrictMode>
   );
@@ -774,6 +864,8 @@ function renderApp(container: HTMLElement, config: ReturnType<typeof parseConfig
     background: config.background ? '***' : undefined,
     customProjectsCount: config.customProjects?.length || 0,
     customProjects: config.customProjects,
+    preloadData: preloadData ? { username: preloadData.username, projectCount: preloadData.projects.length } : null,
+    preloadMode: config.preloadMode,
   });
 }
 

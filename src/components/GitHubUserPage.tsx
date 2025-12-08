@@ -112,6 +112,20 @@ interface GitHubUserPageProps {
    * Custom container style
    */
   style?: any;
+  
+  /**
+   * Preloaded project data for fast initial render
+   * If provided, this data will be used immediately while fresh data is fetched in the background
+   */
+  preloadData?: { username: string; projects: any[] } | null;
+  
+  /**
+   * Preload mode:
+   * - 'preload': Use preload data for fast initial render, then fetch fresh data from GitHub API
+   * - 'offline': Use preload data only, skip all GitHub API calls (offline mode)
+   * Default: 'preload' if preloadData is provided, otherwise undefined
+   */
+  preloadMode?: 'preload' | 'offline';
 }
 
 /**
@@ -135,6 +149,8 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
   githubToken,
   customProfileData,
   customDataPerRepo,
+  preloadData,
+  preloadMode,
   repoOptions,
   showLoading = true,
   renderLoading,
@@ -207,21 +223,75 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
       username,
       hasToken: !!effectiveToken,
       tokenLength: effectiveToken?.length,
+      hasPreloadData: !!preloadData,
+      preloadUsername: preloadData?.username,
+      preloadProjectCount: preloadData?.projects?.length || 0,
     });
     // Also use alert as a fallback to ensure we see it
     if (typeof window !== 'undefined') {
       console.warn('[GitHubUserPage] Component mounted for user:', username);
     }
+    
+    // Check if we have preload data for this user
+    const hasMatchingPreloadData = preloadData && preloadData.username.toLowerCase() === username.toLowerCase();
+    const isOfflineMode = preloadMode === 'offline';
+    const isPreloadMode = preloadMode === 'preload' || (!preloadMode && hasMatchingPreloadData);
+    
+    // If we have preload data, use it immediately for fast initial render
+    if (hasMatchingPreloadData && preloadData.projects.length > 0) {
+      console.log('[GitHubUserPage] Using preload data for fast initial render', {
+        projectCount: preloadData.projects.length,
+        mode: preloadMode || 'preload',
+        isOfflineMode,
+      });
+      
+      // Transform preload projects to Project format
+      const preloadProjects: Project[] = preloadData.projects.map((data: any) => ({
+        data,
+        builder: new GitHubProjectBuilder(),
+      }));
+      
+      setAllProjects(preloadProjects);
+      setFilteredProjects(preloadProjects);
+      setProjectsLoading(false);
+      setLoading(false);
+      
+      // In offline mode, also create a basic profile from preload data
+      if (isOfflineMode) {
+        const basicProfile: UserProfile = {
+          name: username,
+          github: `https://github.com/${username}`,
+          ...customProfileData,
+        };
+        setProfile(basicProfile);
+        setProfileLoading(false);
+        onLoad?.(basicProfile, preloadProjects);
+      }
+    }
+    
+    // In offline mode, skip all API calls
+    if (isOfflineMode && hasMatchingPreloadData) {
+      console.log('[GitHubUserPage] Offline mode: Skipping all GitHub API calls');
+      return;
+    }
+    
     const loadGitHubUserData = async () => {
       try {
         console.log('[GitHubUserPage] Starting data load', {
           username,
           hasToken: !!effectiveToken,
           tokenLength: effectiveToken?.length,
+          usingPreload: hasMatchingPreloadData,
+          preloadMode,
+          isOfflineMode,
         });
-        setLoading(true);
+        
+        // Only set loading states if we don't have preload data
+        if (!hasMatchingPreloadData) {
+          setLoading(true);
+          setProjectsLoading(true);
+        }
         setProfileLoading(true);
-        setProjectsLoading(true);
         setError(null);
 
         // Load profile first - if this succeeds, we can show the header even if projects fail
@@ -237,21 +307,25 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
           setError(errorMessage);
           setHasAuthError(isAuthError(errorMessage));
           setProfileLoading(false);
-          setLoading(false);
+          if (!hasMatchingPreloadData) {
+            setLoading(false);
+          }
           onError?.(profileErr instanceof Error ? profileErr : new Error(errorMessage));
           return; // Don't try to load projects if profile fails
         }
 
           // Load projects separately - if this fails, we still show the header
+          // If we have preload data, this will update with fresh data in the background
           try {
             const shouldCheckPages = !!effectiveToken;
-            console.log('[GitHubUserPage] Fetching projects', {
+            console.log('[GitHubUserPage] Fetching fresh projects', {
               username,
               hasToken: !!effectiveToken,
               tokenValue: effectiveToken ? `${effectiveToken.substring(0, 10)}...` : 'none',
               tokenLength: effectiveToken?.length,
               shouldCheckPages,
               willFetchAdditionalStats: !!effectiveToken && effectiveToken.length > 0,
+              willUpdatePreload: hasMatchingPreloadData,
             });
             const projectDataList = await fetchGitHubUserProjects(
               username,
@@ -260,7 +334,7 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
               repoOptions,
               shouldCheckPages
             );
-            console.log('[GitHubUserPage] Got projects', {
+            console.log('[GitHubUserPage] Got fresh projects', {
               count: projectDataList.length,
               firstProject: projectDataList[0] ? {
                 title: projectDataList[0].title,
@@ -286,6 +360,7 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
             return dataCopy;
           }));
           
+          // Update with fresh data (this will replace preload data if it was used)
           setAllProjects(userProjects);
           // Initialize filtered projects with all projects
           setFilteredProjects(userProjects);
@@ -299,9 +374,9 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
           const isAuthErr = isAuthError(errorMessage);
           setHasAuthError(isAuthErr);
           
-          // If we have cached projects, don't show error - cachedFetch should have returned them
+          // If we have preload data or cached projects, don't show error
           // Only show error if we truly have no projects
-          if (allProjects.length === 0) {
+          if (allProjects.length === 0 && !hasMatchingPreloadData) {
             if (isAuthErr) {
               setError(errorMessage);
             } else {
@@ -310,8 +385,8 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
             }
             onError?.(projectsErr instanceof Error ? projectsErr : new Error(errorMessage));
           } else {
-            // We have cached projects, just log the error but don't show it
-            console.warn('[GitHubUserPage] Error fetching fresh projects, but using cached data:', errorMessage);
+            // We have preload/cached projects, just log the error but don't show it
+            console.warn('[GitHubUserPage] Error fetching fresh projects, but using preload/cached data:', errorMessage);
           }
           
           setProjectsLoading(false);
@@ -322,12 +397,14 @@ export const GitHubUserPage: React.FC<GitHubUserPageProps> = ({
         setHasAuthError(isAuthError(errorMessage));
         onError?.(err instanceof Error ? err : new Error(errorMessage));
       } finally {
-        setLoading(false);
+        if (!hasMatchingPreloadData) {
+          setLoading(false);
+        }
       }
     };
 
     loadGitHubUserData();
-    }, [username, githubToken, userToken, customProfileData, customDataPerRepo, repoOptions, onLoad, onError]);
+    }, [username, githubToken, userToken, customProfileData, customDataPerRepo, repoOptions, onLoad, onError, preloadData, preloadMode]);
 
   const handleLinkPress = (url: string) => {
     Linking.openURL(url).catch((err) => {

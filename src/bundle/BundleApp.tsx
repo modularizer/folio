@@ -27,6 +27,8 @@ export interface BundleAppProps {
   basePath?: string;
   customProjects?: any[];
   customBioStats?: any[];
+  preloadData?: { username: string; projects: any[] } | null;
+  preloadMode?: 'preload' | 'offline';
 }
 
 /**
@@ -105,7 +107,7 @@ function AppRouter() {
   return <HomeScreen />;
 }
 
-export function BundleApp({ githubUsername, githubToken, theme, basePath, customProjects, customBioStats }: BundleAppProps) {
+export function BundleApp({ githubUsername, githubToken, theme, basePath, customProjects, customBioStats, preloadData, preloadMode }: BundleAppProps) {
   const pathname = usePathname();
   const segments = useSegments();
 
@@ -133,6 +135,8 @@ export function BundleApp({ githubUsername, githubToken, theme, basePath, custom
       initialPathname: normalizedInitialPathname, // Store normalized initial pathname for base path detection
       customProjects,
       customBioStats,
+      preloadData,
+      preloadMode,
     };
     
     console.log('[BundleApp] Detected initial pathname:', {
@@ -148,6 +152,8 @@ export function BundleApp({ githubUsername, githubToken, theme, basePath, custom
       basePath,
       customProjectsCount: customProjects?.length || 0,
       customProjects: customProjects,
+      preloadData: preloadData ? { username: preloadData.username, projectCount: preloadData.projects.length } : null,
+      preloadMode,
     });
   }
 
