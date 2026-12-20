@@ -14,8 +14,6 @@ import { ProjectData } from '../types/ProjectData';
 import { CardLayoutMode, defaultCardConfigs, CardConfig } from '../types/CardConfig';
 import { useGridLayout } from '@/components/ProjectsGrid';
 import { getLanguageDisplayName, getLanguageShortName, isLanguageExcluded } from '@/utils/languageDisplay';
-import { LiveUrlPreview } from './LiveUrlPreview';
-import { ReadmePreview } from './ReadmePreview';
 import { getCachedPreviewImageUrl, getGitHubOgImageUrl } from '../utils/previewImage';
 
 interface BaseProjectCardProps {
@@ -443,42 +441,12 @@ export const BaseProjectCard: React.FC<BaseProjectCardProps> = ({
                 );
               }
 
-              // Last resort when no cached image exists: lazy live preview.
-              const shouldAvoidRecursion = (() => {
-                if (project.liveUrl && typeof window !== 'undefined') {
-                  try {
-                    const liveUrl = project.liveUrl.startsWith('http') ? project.liveUrl : `https://${project.liveUrl}`;
-                    if (window.location.href.startsWith(liveUrl)) {
-                      return true;
-                    }
-                  } catch (e) {
-                    // Ignore errors
-                  }
-                }
-                return false;
-              })();
-
-              if (project.liveUrl && !shouldAvoidRecursion) {
-                return (
-                  <LiveUrlPreview
-                    url={project.liveUrl}
-                    imageUrl={project.imageUrl}
-                    style={styles.image}
-                  />
-                );
-              }
-
-              if (project.githubUrl) {
-                return (
-                  <ReadmePreview
-                    githubUrl={project.githubUrl}
-                    defaultBranch={(project as any).githubDefaultBranch}
-                    imageUrl={undefined}
-                    style={styles.image}
-                  />
-                );
-              }
-              return null;
+              // No cached image exists. Never load a live site here; show a placeholder.
+              return (
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                  <Ionicons name="layers-outline" size={32} color={theme.colors.textSecondary} />
+                </View>
+              );
             })()}
             {/* Stats overlay in top right (only in small mode) */}
             {layoutMode === 'small' && imageOverlayStats && imageOverlayStats.length > 0 && (
