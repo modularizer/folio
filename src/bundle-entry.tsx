@@ -773,20 +773,36 @@ function applyBodyBackground(background: string | undefined) {
   // If it looks like a color (starts with # or rgb), use backgroundColor instead
   const isColor = background.startsWith('#') || background.startsWith('rgb');
   
+  // Use a separate fixed layer for image backgrounds. Setting
+  // background-attachment: fixed on body causes scroll jumps in some browsers.
+  let layer = document.getElementById('folio-background') as HTMLDivElement | null;
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'folio-background';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.position = 'fixed';
+    layer.style.top = '0';
+    layer.style.left = '0';
+    layer.style.right = '0';
+    layer.style.bottom = '0';
+    layer.style.zIndex = '-1';
+    layer.style.pointerEvents = 'none';
+    layer.style.backgroundSize = 'cover';
+    layer.style.backgroundPosition = 'center';
+    layer.style.backgroundRepeat = 'no-repeat';
+    document.body.insertBefore(layer, document.body.firstChild);
+  }
+
   if (isColor) {
     body.style.backgroundColor = background;
     body.style.backgroundImage = 'none';
+    layer.style.backgroundImage = 'none';
     console.log('[bundle-entry] Applied background color:', background);
   } else {
     // It's an image URL/path
-    body.style.backgroundImage = `url('${background}')`;
-    body.style.backgroundSize = 'cover';
-    body.style.backgroundPosition = 'center';
-    body.style.backgroundAttachment = 'fixed';
-    body.style.backgroundRepeat = 'no-repeat';
-    body.style.minHeight = '100vh';
-    // Clear backgroundColor if it was set
     body.style.backgroundColor = 'transparent';
+    body.style.backgroundImage = 'none';
+    layer.style.backgroundImage = `url('${background}')`;
     console.log('[bundle-entry] Applied background image:', background);
   }
 }
