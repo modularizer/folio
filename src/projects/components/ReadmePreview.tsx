@@ -17,13 +17,32 @@ interface ReadmePreviewProps {
   githubUrl: string;
   defaultBranch?: string;
   imageUrl?: string;
+  /** Optional preloaded README URL (same-origin file). */
+  readmeUrl?: string;
   style: ViewStyle;
 }
+
+const localReadmeCache = new Map<string, string>();
+
+const fetchLocalReadme = async (url: string): Promise<string> => {
+  const cached = localReadmeCache.get(url);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch README (${response.status})`);
+  }
+  const text = await response.text();
+  localReadmeCache.set(url, text);
+  return text;
+};
 
 export const ReadmePreview: React.FC<ReadmePreviewProps> = ({ 
   githubUrl, 
   defaultBranch,
   imageUrl,
+  readmeUrl,
   style 
 }) => {
   const { theme } = useTheme();
@@ -55,14 +74,19 @@ export const ReadmePreview: React.FC<ReadmePreviewProps> = ({
       }
 
       try {
-        const branchHint = defaultBranch || extractBranchFromUrl();
-        const branchCandidates = buildReadmeBranchCandidates(branchHint);
-        const branch = branchCandidates[0];
-        const markdown = await fetchReadmeMarkdown(
-          repoPath,
-          branch,
-          branchCandidates.slice(1)
-        );
+        let markdown: string;
+        if (readmeUrl) {
+          markdown = await fetchLocalReadme(readmeUrl);
+        } else {
+          const branchHint = defaultBranch || extractBranchFromUrl();
+          const branchCandidates = buildReadmeBranchCandidates(branchHint);
+          const branch = branchCandidates[0];
+          markdown = await fetchReadmeMarkdown(
+            repoPath,
+            branch,
+            branchCandidates.slice(1)
+          );
+        }
         
         // Build base URL for resolving relative links
         // Format: https://raw.githubusercontent.com/owner/repo/refs/heads/branch/
@@ -254,7 +278,7 @@ export const ReadmePreview: React.FC<ReadmePreviewProps> = ({
     };
 
     fetchReadme();
-  }, [githubUrl, defaultBranch, repoPath]);
+  }, [githubUrl, defaultBranch, repoPath, readmeUrl]);
 
 
   // If we have data, render LiveUrlPreview directly (it handles its own hover)

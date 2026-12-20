@@ -14,6 +14,7 @@ import { ProjectData } from '../types/ProjectData';
 import { CardLayoutMode, defaultCardConfigs, CardConfig } from '../types/CardConfig';
 import { useGridLayout } from '@/components/ProjectsGrid';
 import { getLanguageDisplayName, getLanguageShortName, isLanguageExcluded } from '@/utils/languageDisplay';
+import { ReadmePreview } from './ReadmePreview';
 import { getCachedPreviewImageUrl } from '../utils/previewImage';
 
 interface BaseProjectCardProps {
@@ -435,7 +436,19 @@ export const BaseProjectCard: React.FC<BaseProjectCardProps> = ({
                 );
               }
 
-              // No cached image exists. Never load a live site here; show a placeholder.
+              // No cached image exists. Show the README preview instead of loading the live site.
+              if (project.githubUrl) {
+                return (
+                  <ReadmePreview
+                    githubUrl={project.githubUrl}
+                    defaultBranch={(project as any).githubDefaultBranch}
+                    readmeUrl={(project as any).readmeUrl}
+                    imageUrl={undefined}
+                    style={styles.image}
+                  />
+                );
+              }
+
               return (
                 <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                   <Ionicons name="layers-outline" size={32} color={theme.colors.textSecondary} />

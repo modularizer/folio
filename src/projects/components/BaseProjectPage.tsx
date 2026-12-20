@@ -478,12 +478,13 @@ export const BaseProjectPage: React.FC<BaseProjectPageProps> = ({
       );
     }
 
-    // If we should avoid recursion and have a GitHub URL, show README preview
-    if (shouldAvoidRecursion && project.githubUrl) {
+    // If no cached image exists and we have a GitHub URL, show README preview
+    if (project.githubUrl) {
       return (
         <ReadmePreview
           githubUrl={project.githubUrl}
           defaultBranch={(project as any).githubDefaultBranch}
+          readmeUrl={(project as any).readmeUrl}
           imageUrl={project.imageUrl}
           style={{ width: '100%', height: heroHeight, borderRadius: 20 }}
         />

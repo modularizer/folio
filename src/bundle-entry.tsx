@@ -491,18 +491,26 @@ async function loadPreloadData(preloadPath: string): Promise<{ username: string;
     return {
       username: data.username,
       projects: (data.projects || []).map((project: any) => {
-        // Resolve relative cached image paths against the data.json folder.
-        if (
-          typeof project?.imageUrl === 'string' &&
-          project.imageUrl &&
-          !/^(https?:|data:|blob:|\/)/i.test(project.imageUrl) &&
-          typeof window !== 'undefined'
-        ) {
+        // Resolve relative cached image and README paths against the data.json folder.
+        if (typeof window !== 'undefined') {
           try {
             const base = new URL(dataUrl, window.location.href);
-            project = { ...project, imageUrl: new URL(project.imageUrl, base).href };
+            if (
+              typeof project?.imageUrl === 'string' &&
+              project.imageUrl &&
+              !/^(https?:|data:|blob:|\/)/i.test(project.imageUrl)
+            ) {
+              project = { ...project, imageUrl: new URL(project.imageUrl, base).href };
+            }
+            if (
+              typeof project?.readmePath === 'string' &&
+              project.readmePath &&
+              !project.readmeUrl
+            ) {
+              project = { ...project, readmeUrl: new URL(project.readmePath, base).href };
+            }
           } catch (e) {
-            // Keep the original path if resolution fails.
+            // Keep the original paths if resolution fails.
           }
         }
         return project;
