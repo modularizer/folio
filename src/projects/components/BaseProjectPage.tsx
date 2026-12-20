@@ -14,7 +14,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { ProjectData } from '../types/ProjectData';
 import { LiveUrlPreview } from './LiveUrlPreview';
 import { ReadmePreview } from './ReadmePreview';
-import { getCachedPreviewImageUrl, getGitHubOgImageUrl } from '../utils/previewImage';
+import { getCachedPreviewImageUrl } from '../utils/previewImage';
 import { CommitActivityChart } from '@/components/CommitActivityChart';
 import { getLanguageDisplayName, getLanguageShortName, isLanguageExcluded } from '@/utils/languageDisplay';
 import { parseGitHubUrl } from '@/utils/github';
@@ -440,7 +440,7 @@ export const BaseProjectPage: React.FC<BaseProjectPageProps> = ({
 
   const renderHero = () => {
     // Prefer the cached preview image over loading the live site in an iframe.
-    const imageUrl = getCachedPreviewImageUrl(project) || getGitHubOgImageUrl(project.githubUrl);
+    const imageUrl = getCachedPreviewImageUrl(project);
     if (imageUrl) {
       return (
         <Image

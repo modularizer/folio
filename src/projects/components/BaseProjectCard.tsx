@@ -14,7 +14,7 @@ import { ProjectData } from '../types/ProjectData';
 import { CardLayoutMode, defaultCardConfigs, CardConfig } from '../types/CardConfig';
 import { useGridLayout } from '@/components/ProjectsGrid';
 import { getLanguageDisplayName, getLanguageShortName, isLanguageExcluded } from '@/utils/languageDisplay';
-import { getCachedPreviewImageUrl, getGitHubOgImageUrl } from '../utils/previewImage';
+import { getCachedPreviewImageUrl } from '../utils/previewImage';
 
 interface BaseProjectCardProps {
   project: ProjectData;
@@ -423,20 +423,14 @@ export const BaseProjectCard: React.FC<BaseProjectCardProps> = ({
             {(() => {
               // Show a cached image for every project instead of loading the live site.
               const cachedImageUrl = getCachedPreviewImageUrl(project);
-              const ogImageUrl = getGitHubOgImageUrl(project.githubUrl);
-              // If the project image fails, try GitHub's cached Open Graph image.
-              const activeImageUrl =
-                cachedImageUrl && failedImageUrl === cachedImageUrl && ogImageUrl && ogImageUrl !== cachedImageUrl
-                  ? ogImageUrl
-                  : cachedImageUrl;
 
-              if (activeImageUrl && failedImageUrl !== activeImageUrl) {
+              if (cachedImageUrl && failedImageUrl !== cachedImageUrl) {
                 return (
                   <Image
-                    source={{ uri: activeImageUrl }}
+                    source={{ uri: cachedImageUrl }}
                     style={styles.image}
                     resizeMode="cover"
-                    onError={() => setFailedImageUrl(activeImageUrl)}
+                    onError={() => setFailedImageUrl(cachedImageUrl)}
                   />
                 );
               }

@@ -1031,7 +1031,7 @@ export const transformGitHubToProject = async (
     slug: customData.slug || repo.name,
     title: customData.title || repo.name,
     description: customData.description || description,
-    imageUrl: customData.imageUrl || `https://opengraph.githubassets.com/1/${repo.full_name}`,
+    imageUrl: customData.imageUrl || '',
     githubUrl: customData.githubUrl || repo.html_url,
     liveUrl,
     tags: customData.tags || tags,
