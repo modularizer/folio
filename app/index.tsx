@@ -59,6 +59,27 @@ export default function HomeScreen() {
     }
   }, []);
   
+  // Preloaded project data and mode (set by BundleApp in bundle mode).
+  const preloadData = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    const config = (window as any).__FOLIO_CONFIG__;
+    const preload = config?.preloadData;
+    if (preload && preload.username?.toLowerCase() === username?.toLowerCase()) {
+      return preload;
+    }
+    return null;
+  }, [username]);
+
+  const preloadMode = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    const config = (window as any).__FOLIO_CONFIG__;
+    return config?.preloadMode;
+  }, []);
+
   // If no username found, show error or fallback
   if (!username) {
     return (
@@ -78,6 +99,8 @@ export default function HomeScreen() {
     <GitHubUserPage
       username={username}
       additionalProjects={customProjects}
+      preloadData={preloadData}
+      preloadMode={preloadMode}
       // Optional: Add GitHub token for higher rate limits (5000/hour vs 60/hour)
       // Get token at: https://github.com/settings/tokens
       githubToken={githubToken}
