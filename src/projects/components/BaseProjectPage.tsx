@@ -14,6 +14,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { ProjectData } from '../types/ProjectData';
 import { LiveUrlPreview } from './LiveUrlPreview';
 import { ReadmePreview } from './ReadmePreview';
+import { getCachedPreviewImageUrl, getGitHubOgImageUrl } from '../utils/previewImage';
 import { CommitActivityChart } from '@/components/CommitActivityChart';
 import { getLanguageDisplayName, getLanguageShortName, isLanguageExcluded } from '@/utils/languageDisplay';
 import { parseGitHubUrl } from '@/utils/github';
@@ -438,18 +439,20 @@ export const BaseProjectPage: React.FC<BaseProjectPageProps> = ({
   const heroHeight = isWide ? 360 : 240;
 
   const renderHero = () => {
+    // Prefer the cached preview image over loading the live site in an iframe.
+    const imageUrl = getCachedPreviewImageUrl(project) || getGitHubOgImageUrl(project.githubUrl);
+    if (imageUrl) {
+      return (
+        <Image
+          source={{ uri: imageUrl }}
+          style={{ width: '100%', height: heroHeight, borderRadius: 20 }}
+          resizeMode="cover"
+        />
+      );
+    }
+
     // Check if we should avoid recursive previews
     const shouldAvoidRecursion = (() => {
-      // Check if project name is "folio"
-      if (project.githubUrl) {
-        const match = project.githubUrl.match(/github\.com\/[^\/]+\/([^\/]+)/);
-        const projectName = match ? match[1] : null;
-        if (projectName?.toLowerCase() === 'folio') {
-          return true;
-        }
-      }
-      
-      // Check if current window location starts with the liveUrl
       if (project.liveUrl && typeof window !== 'undefined') {
         try {
           const liveUrl = project.liveUrl.startsWith('http') ? project.liveUrl : `https://${project.liveUrl}`;
@@ -483,16 +486,6 @@ export const BaseProjectPage: React.FC<BaseProjectPageProps> = ({
           defaultBranch={(project as any).githubDefaultBranch}
           imageUrl={project.imageUrl}
           style={{ width: '100%', height: heroHeight, borderRadius: 20 }}
-        />
-      );
-    }
-
-    if (project.imageUrl) {
-      return (
-        <Image
-          source={{ uri: project.imageUrl }}
-          style={{ width: '100%', height: heroHeight, borderRadius: 20 }}
-          resizeMode="cover"
         />
       );
     }

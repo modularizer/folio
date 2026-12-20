@@ -27,6 +27,8 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  // On web, only create the iframe when the preview is near the viewport.
+  const [isInView, setIsInView] = useState(Platform.OS !== 'web');
   const wrapperRef = useRef<View>(null);
   const iframeContainerRef = useRef<View>(null);
 
@@ -83,6 +85,35 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
       observer?.disconnect?.();
     };
   }, [numericHeightFromStyle, numericWidthFromStyle, updateAvailableSize]);
+
+  // Lazy-load the iframe on web: observe the wrapper and load the preview
+  // only when it is close to the viewport (300px margin).
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !wrapperRef.current) {
+      return;
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      setIsInView(true);
+      return;
+    }
+    const node = wrapperRef.current as any;
+    const domNode = node?._internalFiberInstanceHandleDEV?.stateNode ?? node;
+    if (!domNode || typeof domNode.getBoundingClientRect !== 'function') {
+      setIsInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          setIsInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '300px 0px' }
+    );
+    observer.observe(domNode);
+    return () => observer.disconnect();
+  }, []);
 
   // Handle data URLs and blob URLs - don't modify them
   const fullUrl = url.startsWith('data:') || url.startsWith('blob:')
@@ -165,7 +196,7 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
   `;
 
   useEffect(() => {
-    if (Platform.OS === 'web' && iframeContainerRef.current) {
+    if (Platform.OS === 'web' && iframeContainerRef.current && isInView) {
       const containerElement = iframeContainerRef.current as any;
       if (containerElement && typeof document !== 'undefined') {
         const existingIframe = containerElement.querySelector?.('iframe');
@@ -241,7 +272,7 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
         };
       }
     }
-  }, [fullUrl, cardWidth, cardHeight, scale]);
+  }, [fullUrl, cardWidth, cardHeight, scale, isInView]);
 
   // Update iframe pointer events on hover
   useEffect(() => {
@@ -281,7 +312,7 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
         />
       )}
       
-      {loading && !error && (
+      {loading && !error && isInView && (
         <View style={[StyleSheet.absoluteFill, styles.overlay]}>
           <ActivityIndicator size="small" color={theme.colors.primary} />
         </View>

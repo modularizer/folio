@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { useGridLayout } from '@/components/ProjectsGrid';
 import { getLanguageDisplayName, getLanguageShortName, isLanguageExcluded } from '@/utils/languageDisplay';
 import { LiveUrlPreview } from './LiveUrlPreview';
 import { ReadmePreview } from './ReadmePreview';
+import { getCachedPreviewImageUrl, getGitHubOgImageUrl } from '../utils/previewImage';
 
 interface BaseProjectCardProps {
   project: ProjectData;
@@ -74,6 +75,8 @@ export const BaseProjectCard: React.FC<BaseProjectCardProps> = ({
   imageOverlayStats,
 }) => {
   const { theme } = useTheme();
+  // Remember which cached preview image failed, so we can fall back once.
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const screenWidth = Dimensions.get('window').width;
   const isTablet = screenWidth > 768;
   const gridLayout = useGridLayout();
@@ -417,81 +420,61 @@ export const BaseProjectCard: React.FC<BaseProjectCardProps> = ({
       activeOpacity={0.8}
     >
       <View style={styles.cardContent}>
-        {(project.liveUrl || project.imageUrl) && (
+        {(project.liveUrl || project.imageUrl || project.githubUrl) && (
           <View style={styles.imageContainer}>
             {(() => {
-              // Check if liveUrl is a GitHub URL - if so, ignore it
-              let shouldUseLiveUrl = false;
-              if (project.liveUrl) {
-                try {
-                  const url = new URL(project.liveUrl.startsWith('http') ? project.liveUrl : `https://${project.liveUrl}`);
-                  shouldUseLiveUrl = url.hostname !== 'github.com' && url.hostname !== 'www.github.com';
-                } catch (e) {
-                  // Invalid URL, use it anyway
-                  shouldUseLiveUrl = true;
-                }
+              // Show a cached image for every project instead of loading the live site.
+              const cachedImageUrl = getCachedPreviewImageUrl(project);
+              const ogImageUrl = getGitHubOgImageUrl(project.githubUrl);
+              // If the project image fails, try GitHub's cached Open Graph image.
+              const activeImageUrl =
+                cachedImageUrl && failedImageUrl === cachedImageUrl && ogImageUrl && ogImageUrl !== cachedImageUrl
+                  ? ogImageUrl
+                  : cachedImageUrl;
+
+              if (activeImageUrl && failedImageUrl !== activeImageUrl) {
+                return (
+                  <Image
+                    source={{ uri: activeImageUrl }}
+                    style={styles.image}
+                    resizeMode="cover"
+                    onError={() => setFailedImageUrl(activeImageUrl)}
+                  />
+                );
               }
 
-              // Check if we should avoid recursive previews
+              // Last resort when no cached image exists: lazy live preview.
               const shouldAvoidRecursion = (() => {
-                // Check if project name is "folio"
-                if (project.githubUrl) {
-                  const match = project.githubUrl.match(/github\.com\/[^\/]+\/([^\/]+)/);
-                  const projectName = match ? match[1] : null;
-                  if (projectName?.toLowerCase() === 'folio') {
-                    return true;
-                  }
-                }
-                
-                // Check if current window location starts with the liveUrl
                 if (project.liveUrl && typeof window !== 'undefined') {
                   try {
                     const liveUrl = project.liveUrl.startsWith('http') ? project.liveUrl : `https://${project.liveUrl}`;
-                    const currentLocation = window.location.href;
-                    if (currentLocation.startsWith(liveUrl)) {
+                    if (window.location.href.startsWith(liveUrl)) {
                       return true;
                     }
                   } catch (e) {
                     // Ignore errors
                   }
                 }
-                
                 return false;
               })();
-              
-              // For GitHub projects, never show the image - only show LiveUrlPreview or ReadmePreview
-              const isGitHubProject = !!project.githubUrl;
-              
-              if (shouldUseLiveUrl && project.liveUrl && !shouldAvoidRecursion) {
+
+              if (project.liveUrl && !shouldAvoidRecursion) {
                 return (
-                  <>
-                    <LiveUrlPreview
-                      url={project.liveUrl}
-                      imageUrl={isGitHubProject ? undefined : project.imageUrl}
-                      style={styles.image}
-                    />
-                  </>
-                );
-              } else if ((!project.liveUrl || shouldAvoidRecursion) && project.githubUrl) {
-                // If no liveUrl or should avoid recursion, show README preview
-                // For GitHub projects, never pass imageUrl
-                return (
-                  <>
-                    <ReadmePreview
-                      githubUrl={project.githubUrl}
-                      defaultBranch={(project as any).githubDefaultBranch}
-                      imageUrl={undefined}
-                      style={styles.image}
-                    />
-                  </>
-                );
-              } else if (project.imageUrl && !isGitHubProject) {
-                // Only show image if it's not a GitHub project
-                return (
-                  <Image
-                    source={{ uri: project.imageUrl }}
+                  <LiveUrlPreview
+                    url={project.liveUrl}
+                    imageUrl={project.imageUrl}
                     style={styles.image}
-                    resizeMode="cover"
+                  />
+                );
+              }
+
+              if (project.githubUrl) {
+                return (
+                  <ReadmePreview
+                    githubUrl={project.githubUrl}
+                    defaultBranch={(project as any).githubDefaultBranch}
+                    imageUrl={undefined}
+                    style={styles.image}
                   />
                 );
               }

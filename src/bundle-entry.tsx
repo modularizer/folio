@@ -490,7 +490,23 @@ async function loadPreloadData(preloadPath: string): Promise<{ username: string;
     
     return {
       username: data.username,
-      projects: data.projects || [],
+      projects: (data.projects || []).map((project: any) => {
+        // Resolve relative cached image paths against the data.json folder.
+        if (
+          typeof project?.imageUrl === 'string' &&
+          project.imageUrl &&
+          !/^(https?:|data:|blob:|\/)/i.test(project.imageUrl) &&
+          typeof window !== 'undefined'
+        ) {
+          try {
+            const base = new URL(dataUrl, window.location.href);
+            project = { ...project, imageUrl: new URL(project.imageUrl, base).href };
+          } catch (e) {
+            // Keep the original path if resolution fails.
+          }
+        }
+        return project;
+      }),
     };
   } catch (error) {
     console.warn('[bundle-entry] Error loading preload data:', error);
