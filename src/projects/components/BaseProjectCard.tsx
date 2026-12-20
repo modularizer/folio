@@ -437,7 +437,7 @@ export const BaseProjectCard: React.FC<BaseProjectCardProps> = ({
               }
 
               // No cached image exists. Show the README preview instead of loading the live site.
-              if (project.githubUrl) {
+              if (project.githubUrl && ((project as any).readmeUrl || (project as any).readmePath)) {
                 return (
                   <ReadmePreview
                     githubUrl={project.githubUrl}
