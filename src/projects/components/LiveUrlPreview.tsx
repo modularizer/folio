@@ -16,12 +16,15 @@ interface LiveUrlPreviewProps {
   url: string;
   imageUrl?: string;
   style: ViewStyle;
+  /** When false, the preview never captures pointer or scroll input. Default true. */
+  interactive?: boolean;
 }
 
 export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({ 
   url, 
   imageUrl,
-  style 
+  style,
+  interactive = true,
 }) => {
   const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
@@ -230,7 +233,8 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
         iframe.style.transform = `scale(${scale})`;
         iframe.style.transformOrigin = 'top left';
         iframe.style.backgroundColor = 'transparent'; // Make iframe itself transparent
-        iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts allow-modals');
+        // Only run scripts for live sites. Previews built from local HTML (README) do not need scripts.
+        iframe.setAttribute('sandbox', fullUrl.startsWith('data:') ? 'allow-same-origin allow-modals' : 'allow-same-origin allow-scripts allow-modals');
         iframe.onload = () => {
           // Inject script to override prompt function
           // Note: We don't force background transparency here - let the content's own styles control it
@@ -281,11 +285,11 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
       if (containerElement) {
         const iframe = containerElement.querySelector?.('iframe');
         if (iframe) {
-          iframe.style.pointerEvents = isHovered ? 'auto' : 'none';
+          iframe.style.pointerEvents = interactive && isHovered ? 'auto' : 'none';
         }
       }
     }
-  }, [isHovered]);
+  }, [isHovered, interactive, isInView]);
 
   const borderRadius = typeof style.borderRadius === 'number' ? style.borderRadius : 0;
 
@@ -301,7 +305,7 @@ export const LiveUrlPreview: React.FC<LiveUrlPreviewProps> = ({
           borderRadius,
           backgroundColor: 'transparent', // Allow page background to show through
         }}
-        onMouseEnter={() => setIsHovered(true)}
+        onMouseEnter={() => { if (interactive) setIsHovered(true); }}
         onMouseLeave={() => setIsHovered(false)}
       >
       {imageUrl && (

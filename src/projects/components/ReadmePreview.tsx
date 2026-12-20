@@ -22,6 +22,19 @@ interface ReadmePreviewProps {
   style: ViewStyle;
 }
 
+/** Remove active content from README HTML so it cannot run scripts or embed frames. */
+const sanitizeReadmeHtml = (html: string): string =>
+  html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<script\b[^>]*\/>/gi, '')
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<iframe\b[^>]*\/>/gi, '')
+    .replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, '')
+    .replace(/<embed\b[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, '')
+    .replace(/\son[a-z]+\s*=\s*'[^']*'/gi, '')
+    .replace(/javascript:/gi, '');
+
 const localReadmeCache = new Map<string, string>();
 
 const fetchLocalReadme = async (url: string): Promise<string> => {
@@ -118,10 +131,10 @@ export const ReadmePreview: React.FC<ReadmePreviewProps> = ({
         );
         
         // Convert markdown to HTML using marked
-        const html = marked(processedMarkdown, {
+        const html = sanitizeReadmeHtml(marked(processedMarkdown, {
           breaks: true,
           gfm: true, // GitHub Flavored Markdown
-        });
+        }) as string);
         
         // Wrap in styled HTML with light mode colors and 80% opacity white background
         // Use a wrapper div for the background so the body/html can be transparent
@@ -290,6 +303,7 @@ export const ReadmePreview: React.FC<ReadmePreviewProps> = ({
           url={dataUrl}
           imageUrl={imageUrl}
           style={style}
+          interactive={false}
         />
       </>
     );
