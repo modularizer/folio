@@ -872,6 +872,7 @@ export const BaseProjectPage: React.FC<BaseProjectPageProps> = ({
                 <ReadmePreview
                   githubUrl={project.githubUrl}
                   defaultBranch={(project as any).githubDefaultBranch}
+                  readmeUrl={(project as any).readmeUrl}
                   imageUrl={project.imageUrl}
                   style={{ width: '100%', height: 800, borderRadius: 20 }}
                 />
