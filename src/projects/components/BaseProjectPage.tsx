@@ -868,12 +868,6 @@ export const BaseProjectPage: React.FC<BaseProjectPageProps> = ({
                   imageUrl={project.imageUrl}
                   style={{ width: '100%', height: 800, borderRadius: 20 }}
                 />
-              ) : project.readmeUrl ? (
-                <LiveUrlPreview
-                  url={project.readmeUrl}
-                  imageUrl={project.imageUrl}
-                  style={{ width: '100%', height: 800, borderRadius: 20 }}
-                />
               ) : project.githubUrl ? (
                 <ReadmePreview
                   githubUrl={project.githubUrl}
